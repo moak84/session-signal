@@ -1,0 +1,12 @@
+{
+  "name": "session-signal",
+  "owner": { "name": "moak84" },
+  "description": "session-signal, a Claude Code mod: a colored band that shows whether the session is working or waiting for you.",
+  "plugins": [
+    {
+      "name": "session-signal",
+      "source": "./",
+      "description": "A colored band above the prompt that shows from across the room whether the session is working, needs you, or waits for you; and a status line with the real weekly usage."
+    }
+  ]
+}
