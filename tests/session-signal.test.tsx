@@ -144,6 +144,67 @@ test('after the turn, background work keeps it blue until its notification', asy
   await ui.unmount()
 })
 
+test('a shell sent to the background keeps it blue until its notification', async ($, on) => {
+  boot(on)
+  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', backgroundTaskId: 'b1' } as never }))
+  on('tool.call', { tool: 'PowerShell' }, () => ({ result: { stdout: '', stderr: '', backgroundTaskId: 'p1' } as never }))
+  on('tool.call', { tool: 'TaskStop' }, () => ({ result: { message: 'stopped' } as never }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.turn.start({ text: 'x', turnId: 't1' } as never)
+  await $.tool.call({ tool: 'Bash', command: 'npm run dev', run_in_background: true } as never)
+  await $.tool.call({ tool: 'PowerShell', command: 'npm test', run_in_background: true } as never)
+  await $.turn.complete({ turnId: 't1', reason: 'answer', answer: 'ok', durationMs: 1, isAborted: false } as never)
+
+  let ui = await $.ui.mount(BAND(false))
+  expect(await words(ui, /SEGUNDO PLANO|S E G U N D O/)).toContain('2 tarefas em segundo plano')
+  await ui.unmount()
+
+  await $.prompt.submit({
+    text: '<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>',
+    wait: false,
+    origin: { kind: 'task-notification' },
+  })
+  ui = await $.ui.mount(BAND(false))
+  expect(await words(ui, /SEGUNDO PLANO|S E G U N D O/)).toContain('1 tarefa em segundo plano')
+  await ui.unmount()
+
+  await $.tool.call({ tool: 'TaskStop', task_id: 'p1' } as never)
+  ui = await $.ui.mount(BAND(false))
+  expect(await words(ui, /E S P E R A N D O/)).toBeTruthy()
+  await ui.unmount()
+})
+
+test("the engine's list at the turn's end is the truth: shells counted, subagents left to the agent list", async ($, on) => {
+  const w = boot(on)
+  on('classic.Stop', () => ({}) as never)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.turn.start({ text: 'x', turnId: 't1' } as never)
+  w.agents.push({ id: 'a1', status: 'running' })
+  await $.classic.Stop({
+    hook_event_name: 'Stop',
+    stop_hook_active: false,
+    background_tasks: [
+      { id: 'b7', type: 'shell', status: 'running', description: 'dev server', command: 'npm run dev' },
+      { id: 'b8', type: 'shell', status: 'running', description: 'bateria', command: 'node x' },
+      { id: 'a1', type: 'subagent', status: 'running', description: 'agente' },
+    ],
+  } as never)
+  await $.turn.complete({ turnId: 't1', reason: 'answer', answer: 'ok', durationMs: 1, isAborted: false } as never)
+
+  let ui = await $.ui.mount(BAND(false))
+  expect(await words(ui, /SEGUNDO PLANO|S E G U N D O/)).toContain('3 tarefas em segundo plano')
+  await ui.unmount()
+
+  // A later turn ends with nothing in flight: amber, whatever was counted before.
+  w.agents.length = 0
+  await $.turn.start({ text: 'y', turnId: 't2' } as never)
+  await $.classic.Stop({ hook_event_name: 'Stop', stop_hook_active: false, background_tasks: [] } as never)
+  await $.turn.complete({ turnId: 't2', reason: 'answer', answer: 'ok', durationMs: 1, isAborted: false } as never)
+  ui = await $.ui.mount(BAND(false))
+  expect(await words(ui, /E S P E R A N D O/)).toBeTruthy()
+  await ui.unmount()
+})
+
 test('the status line carries the account usage, not the lagging session figure', async ($, on) => {
   const w = boot(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })

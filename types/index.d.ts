@@ -33,7 +33,7 @@ declare module 'claude-code' {
       /** Bumped by the clock so the band redraws (elapsed time, the sweep). */
       tick: number
       size: BandSize
-      /** Background workflows still running, by task id. */
+      /** Background tasks still running other than subagents (shells, workflows, monitors), by task id. */
       workflows: string[]
       usage: Shaped<Usage | null>
       /** The level the main loop's last request was sent with. */

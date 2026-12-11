@@ -247,7 +247,7 @@ const setPhase = async ($: EngineInterface, kind: Phase['kind'], reason?: string
   await update($, phase, p => (p.kind === kind && p.reason === reason ? p : { kind, since: now, reason }))
 }
 
-/** Subagents still running, and background workflows not yet reported done. */
+/** Subagents still running, and the other background tasks (shells, workflows, monitors) not yet reported done. */
 const backgroundCount = async ($: EngineInterface): Promise<number> => {
   let agents = 0
   try {
@@ -331,8 +331,11 @@ export const register: Register = on => {
     const ran = await next(e)
     // Nothing below may throw: the tool has run, and a failed hook is skipped.
     try {
-      if (e.tool === 'Workflow' && ran.deny === undefined) {
-        const taskId = (ran.result as { taskId?: string } | undefined)?.taskId
+      if (ran.deny === undefined && ran.isError !== true) {
+        // A workflow, or a shell command sent to the background (by Claude, or by the person with Ctrl+B).
+        const r = ran.result as { taskId?: string; backgroundTaskId?: string } | undefined
+        const taskId =
+          e.tool === 'Workflow' ? r?.taskId : e.tool === 'Bash' || e.tool === 'PowerShell' ? r?.backgroundTaskId : undefined
         if (taskId !== undefined) await update($, workflows, list => [...list.filter(id => id !== taskId), taskId])
       }
       if (e.tool === 'TaskStop') {
@@ -354,7 +357,19 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  // A background task ended: a workflow leaves the count.
+  // The engine's own list of what still runs, as the main loop stops: it
+  // replaces the count, so a shell started any way at all is seen, and one
+  // whose end was missed leaves. Subagents stay with the live agent list.
+  on('classic.Stop', async ($, e, next) => {
+    const inFlight = e.background_tasks
+    if (Array.isArray(inFlight)) {
+      const ids = inFlight.filter(t => t.type !== 'subagent').map(t => t.id)
+      await update($, workflows, () => ids)
+    }
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  // A background task ended: a shell or a workflow leaves the count.
   on('prompt.submit', async ($, e, next) => {
     if (e.text.includes('<task-notification>')) {
       const ended = endedTaskIds(e.text)

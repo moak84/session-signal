@@ -1,6 +1,6 @@
 {
   "name": "session-signal",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "A colored band above the prompt that shows from across the room whether the session is working, needs you, or waits for you; and a status line with the real weekly usage.",
   "license": "MIT",
   "author": { "name": "moak84", "url": "https://github.com/moak84" },

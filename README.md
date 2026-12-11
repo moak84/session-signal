@@ -74,7 +74,7 @@ labels are in Portuguese):
 | Color | Label | When |
 | --- | --- | --- |
 | green | `TRABALHANDO` (working) | a turn is running (a bar sweeps under the label) |
-| blue | `TRABALHANDO EM SEGUNDO PLANO` (working in the background) | no turn, but subagents or workflows still run; the session resumes on its own when they end |
+| blue | `TRABALHANDO EM SEGUNDO PLANO` (working in the background) | no turn, but subagents, workflows or background shell commands still run; the session resumes on its own when they end |
 | red | `PRECISA DE VOCÊ` (needs you) | a question, a plan to approve or a permission dialog waits on you |
 | amber | `ESPERANDO VOCÊ` (waiting for you) | nothing runs: your turn |
 
